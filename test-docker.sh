@@ -7,7 +7,7 @@
 #
 # If the first argument is 'list', list available Perl versions.
 # If the first argument is a Perl version, test just that version interactively.
-# If no arguments are given test all available Perl versions non-interactively.
+# If no arguments are given, test all available Perl versions non-interactively.
 
 version=$( tools/get-version )
 

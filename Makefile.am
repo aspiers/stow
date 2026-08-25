@@ -64,7 +64,7 @@ TESTS = t
 # rest of the world) standardised on the 'test' target.
 test: check
 
-# required in vpath mode to ensure $build/t/ exists
+# required in vpath mode to ensure $(TESTS_OUT) exists
 check_DATA = $(TESTS_OUT)
 
 # Test::Harness produces cleaner output than automake's default test
@@ -283,7 +283,7 @@ dist-hook: doc/manual-split
 
 dist-hook: $(dist_man_MANS)
 ## If we are creating a distribution from a git checkout, ensure
-## the ChangeLog file is in sync the git repository.
+## the ChangeLog file is in sync with the git repository.
 	if test -d $(top_srcdir)/.git; then \
 	  rm -f ChangeLog \
 	    && $(MAKE) $(AM_MAKEFLAGS) ChangeLog \

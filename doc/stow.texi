@@ -187,7 +187,7 @@ language-native package managers such as
 @uref{https://en.wikipedia.org/wiki/RubyGems, Ruby's @command{gem}},
 @uref{https://en.wikipedia.org/wiki/Pip_(package_manager), Python's
 @command{pip}}, @uref{https://en.wikipedia.org/wiki/Npm_(software),
-Javascript's @command{npm}}, and so on.
+JavaScript's @command{npm}}, and so on.
 
 So today Stow is primarily used for managing dotfiles and configuration
 files in the user's home
@@ -412,7 +412,7 @@ of the time.
 
 @item --override=@var{regexp}
 This (repeatable) option forces any file matching the regular expression to be
-stowed, even if the file is already stowed to another package. For example,
+stowed, even if the file is already stowed by another package. For example,
 the following options
 
 @example
@@ -539,8 +539,8 @@ after updating the software in a package. This option may be repeated any
 number of times.
 
 @item -S
-@item --stow
-explictly stow the package name(s) that follow this option.  May be
+@itemx --stow
+Explicitly stow the package name(s) that follow this option.  May be
 omitted if you are not using the @option{-D} or @option{-R} options in the
 same invocation.  @xref{Mixing Operations}, for details of when you
 might like to use this feature. This option may be repeated any number
@@ -567,7 +567,7 @@ of times.
 
 In many situations, there will exist files under the package
 directories which it would be undesirable to stow into the target
-directory.  For example, files related version control such as
+directory.  For example, files related to version control such as
 @file{.gitignore}, @file{CVS}, @file{*,v} (RCS files) should typically
 not have symlinks from the target tree pointing to them.  Also there
 may be files or directories relating to the build of the package which
@@ -596,11 +596,11 @@ way to specify lists of files and directories to ignore.
 
 If you put Perl regular expressions, one per line, in a
 @file{.stow-local-ignore} file within any top level package directory,
-in which case any file or directory within that package matching any
+any file or directory within that package matching any
 of these regular expressions will be ignored.  In the absence of this
 package-specific ignore list, Stow will instead use the contents of
 @file{~/.stow-global-ignore}, if it exists.  If neither the
-package-local or global ignore list exist, Stow will use its own
+package-local nor global ignore list exists, Stow will use its own
 built-in default ignore list, which serves as a useful example of the
 format of these ignore list files:
 
@@ -611,7 +611,7 @@ format of these ignore list files:
 Stow first iterates through the chosen ignore list (built-in, global,
 or package-local) as per above, stripping out comments (if you want to
 include the @samp{#} symbol in a regular expression, escape it with a
-blackslash) and blank lines, placing each regular expressions into one
+backslash) and blank lines, placing each regular expression into one
 of two sets depending on whether it contains the @samp{/} forward
 slash symbol.
 
@@ -626,7 +626,7 @@ containing a @samp{/} @emph{exactly}@footnote{Exact matching means the
 regular expression is anchored at the beginning and end, in contrast
 to unanchored regular expressions which will match a substring.} match
 a subpath@footnote{In this context, ``subpath'' means a contiguous
-subset of path segments; e.g for the relative path
+subset of path segments; e.g. for the relative path
 @file{one/two/three}, there are six valid subpaths: @file{one},
 @file{two}, @file{three}, @file{one/two}, @file{two/three},
 @file{one/two/three}.} of this relative path, then the file or
@@ -810,8 +810,10 @@ target tree was scanned and stow directories were explicitly omitted.  This
 became problematic when dealing with very large installations.  The only
 situation where this is useful is if you accidentally delete a directory in
 the package tree, leaving you with a whole bunch of dangling links.  Note that
-you can enable the old approach with the @option{-p} option.  Alternatively, you can
-use the @option{--badlinks} option get stow to search for dangling links in your target tree and remove the offenders manually.}
+you can enable the old approach with the @option{-p} option.  Alternatively,
+run @samp{chkstow --badlinks --target=@var{dir}}, where @var{dir} is the
+same target directory you used with @command{stow}.  You can then remove
+the dangling links manually.}
 For example, if the target directory is @file{/usr/local} and the
 installation image for the package being deleted has only a @file{bin}
 directory and a @file{man} directory at the top level, then we only scan
@@ -930,7 +932,7 @@ open the tree in the correct manner.
 @cindex maintenance
 From time to time you will need to clean up your target tree.  Since
 version 2, Stow provides a new utility @command{chkstow} to help with
-this.  It includes three operational modes which performs checks that
+this.  It includes three operational modes which perform checks that
 would generally be too expensive to be performed during normal stow
 execution.
 
@@ -947,9 +949,9 @@ The following options are supported:
 
 @item -t @var{dir}
 @itemx --target=@var{dir}
-Set the target directory to @var{dir} instead of the parent of the stow
-directory.  Defaults to the parent of the stow directory, so it is typical to
-execute @command{stow} from the directory @file{/usr/local/stow}.
+Set the target directory to @var{dir}.  By default, @command{chkstow}
+uses the value of the environment variable @env{STOW_DIR}.  If it is
+unset, empty, or @samp{0}, @command{chkstow} uses @file{/usr/local}.
 
 @item -b
 @itemx --badlinks
@@ -1111,7 +1113,7 @@ done
 
 @noindent
 Note, that's ``should be able to,'' not ``can.''  Be sure to modulate
-these guidelines with plenty of your own intelligence.
+these guidelines with plenty of your own intelligence.)
 
 The details of stowing some specific packages are described in the
 following sections.
@@ -1128,7 +1130,7 @@ following sections.
 @section GNU Emacs
 
 Although the Free Software Foundation has many enlightened practices
-regarding Makefiles and software installation (see @pxref{Other FSF
+regarding Makefiles and software installation (@pxref{Other FSF
 Software}), Emacs, its flagship program, doesn't quite follow the
 rules.  In particular, most GNU software allows you to write:
 

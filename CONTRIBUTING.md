@@ -27,7 +27,7 @@ mailing list (see [Mailing lists](README.md#mailing-lists)).
 
 Please be aware that all program source files (excluding the test
 suite) end in `.in`, and are pre-processed by `Makefile` into
-corresponding files with that prefix stripped before execution.  So if
+corresponding files with that suffix stripped before execution.  So if
 you want to test any modifications to the source, make sure that you
 change the `.in` files and then run `make` to regenerate the
 pre-processed versions before doing any testing.  To avoid forgetting
@@ -82,7 +82,7 @@ or to run the whole suite:
 
     prove
 
-However currently there is an issue where this interferes with
+However, currently there is an issue where this interferes with
 `TEST_VERBOSE`.
 
 If you want to create test files for experimentation, it is
