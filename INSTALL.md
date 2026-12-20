@@ -14,7 +14,7 @@ Installation methods
 --------------------
 
 Stow can either be installed via the standard GNU Autotools procedure
-(`./configure && make install`) or since 2.1.0, via CPAN-style via
+(`./configure && make install`) or since 2.1.0, CPAN-style via
 Module::Build.
 
 Advantages of the Autotools approach:
@@ -120,7 +120,7 @@ Installation Names
 ------------------
 
 By default, `make install` will install the package's files in
-`/usr/local/bin` and `/usr/local/info`.  You can specify an
+`/usr/local/bin` and `/usr/local/share/info`.  You can specify an
 installation prefix other than `/usr/local` by giving `configure` the
 option `--prefix=PATH`.
 

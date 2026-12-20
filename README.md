@@ -33,7 +33,7 @@ Guix](https://en.wikipedia.org/wiki/GNU_Guix), or language-native
 package managers such as Ruby's
 [`gem`](https://en.wikipedia.org/wiki/RubyGems), Python's
 [`pip`](https://en.wikipedia.org/wiki/Pip_(package_manager)),
-Javascript's [`npm`](https://en.wikipedia.org/wiki/Npm_(software)),
+JavaScript's [`npm`](https://en.wikipedia.org/wiki/Npm_(software)),
 and so on.
 
 Today, Stow is primarily used for [managing configuration files
