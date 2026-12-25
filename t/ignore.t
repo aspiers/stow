@@ -23,7 +23,7 @@ use strict;
 use warnings;
 
 use File::Temp qw(tempdir);
-use Test::More tests => 287;
+use Test::More tests => 310;
 
 use testutil;
 use Stow::Util qw(join_paths);
@@ -234,6 +234,7 @@ this/one isn't|*!
 but this one is
 EOF
     test_ignore_via_stow($stow_path);
+    test_ignore_prevents_folding($stow_path);
 }
 
 sub test_examples_in_manual {
@@ -300,6 +301,66 @@ sub test_ignore_via_stow {
     ok(! -e "foo/bar", "bar ignore prevented stow");
     ok(-l "foo/qux",   "qux not ignored and stowed");
     is(readlink("foo/qux"), "../$stow_path/$package/foo/qux", "qux stowed correctly");
+}
+
+sub test_ignore_prevents_folding {
+    my ($stow_path) = @_;
+    my $s = new_Stow(ignore => ['\\.ignore$']);
+
+    # An ignored descendant must not be exposed by folding its parent.
+    make_path("$stow_path/foldpkg/fold-dir/sub");
+    make_file("$stow_path/foldpkg/fold-dir/sub/keep");
+    make_file("$stow_path/foldpkg/fold-dir/sub/skip.ignore");
+    make_file("$stow_path/foldpkg/fold-dir/top");
+    $s->plan_stow('foldpkg');
+    $s->process_tasks();
+    is_dir_not_symlink('fold-dir');
+    is_dir_not_symlink('fold-dir/sub');
+    is_link('fold-dir/sub/keep',
+            "../../$stow_path/foldpkg/fold-dir/sub/keep");
+    is_nonexistent_path('fold-dir/sub/skip.ignore');
+    is_link('fold-dir/top', "../$stow_path/foldpkg/fold-dir/top");
+    is($s->get_conflict_count(), 0, 'no conflicts unfolding for ignore');
+
+    # Control: without ignored descendants, folding still happens.
+    make_path("$stow_path/plainpkg/plain-dir");
+    make_file("$stow_path/plainpkg/plain-dir/keep");
+    $s = new_Stow(ignore => ['\\.ignore$']);
+    $s->plan_stow('plainpkg');
+    $s->process_tasks();
+    is_link('plain-dir', "$stow_path/plainpkg/plain-dir");
+    is($s->get_conflict_count(), 0, 'no conflicts folding plain dir');
+
+    # Restowing over an existing folded link must unfold it when an
+    # ignored descendant would otherwise be exposed.
+    make_path("$stow_path/restowpkg/restow-dir");
+    make_file("$stow_path/restowpkg/restow-dir/keep");
+    make_file("$stow_path/restowpkg/restow-dir/skip.ignore");
+    make_link('restow-dir', "$stow_path/restowpkg/restow-dir");
+    $s = new_Stow(ignore => ['\\.ignore$']);
+    $s->plan_stow('restowpkg');
+    $s->process_tasks();
+    is_dir_not_symlink('restow-dir');
+    is_link('restow-dir/keep', "../$stow_path/restowpkg/restow-dir/keep");
+    is_nonexistent_path('restow-dir/skip.ignore');
+    is($s->get_conflict_count(), 0, 'no conflicts restowing folded dir');
+
+    # Refolding during unstow must not re-expose an ignored descendant.
+    make_path("$stow_path/refoldpkg/refold-dir");
+    make_file("$stow_path/refoldpkg/refold-dir/keep");
+    make_file("$stow_path/refoldpkg/refold-dir/skip.ignore");
+    make_path('refold-dir');
+    make_link('refold-dir/keep',
+              "../$stow_path/refoldpkg/refold-dir/keep");
+    is($s->foldable('refold-dir'), '',
+       'not foldable when package dir has ignored descendant');
+
+    make_path("$stow_path/okpkg/ok-dir");
+    make_file("$stow_path/okpkg/ok-dir/keep");
+    make_path('ok-dir');
+    make_link('ok-dir/keep', "../$stow_path/okpkg/ok-dir/keep");
+    ok($s->foldable('ok-dir') ne '',
+       'foldable when no ignored descendant');
 }
 
 main();
