@@ -556,7 +556,25 @@ sub stow_node {
         # Does the existing $target_subpath actually point to anything?
         if ($self->is_a_node($existing_pkg_path_from_cwd)) {
             if ($existing_link_dest eq $link_dest) {
-                debug(2, 0, "--- Skipping $target_subpath as it already points to $link_dest");
+                if (-d $pkg_path_from_cwd && ! -l $pkg_path_from_cwd &&
+                    $self->has_ignored_descendants(
+                        $stow_path, $package, $pkg_subpath, $target_subpath))
+                {
+                    # Folding would expose ignored descendants through
+                    # the directory symlink, so unfold it in place.
+                    debug(2, 0, "--- Unfolding $target_subpath which contains ignored descendants");
+                    $self->do_unlink($target_subpath);
+                    $self->do_mkdir($target_subpath);
+                    $self->stow_contents(
+                        $stow_path,
+                        $package,
+                        $pkg_subpath,
+                        $target_subpath,
+                    );
+                }
+                else {
+                    debug(2, 0, "--- Skipping $target_subpath as it already points to $link_dest");
+                }
             }
             elsif ($self->defer($target_subpath)) {
                 debug(2, 0, "--- Deferring installation of: $target_subpath");
@@ -652,7 +670,10 @@ sub stow_node {
             }
         }
     }
-    elsif ($self->{'no-folding'} && -d $pkg_path_from_cwd && ! -l $pkg_path_from_cwd) {
+    elsif (-d $pkg_path_from_cwd && ! -l $pkg_path_from_cwd &&
+           ($self->{'no-folding'} ||
+            $self->has_ignored_descendants(
+                $stow_path, $package, $pkg_subpath, $target_subpath))) {
         $self->do_mkdir($target_subpath);
         $self->stow_contents(
             $self->{stow_path},
@@ -1314,8 +1335,22 @@ sub foldable {
     # relative to the parent of our $target_subdir
     $parent_in_pkg =~ s{\A\.\./}{};
 
-    # If the resulting path is owned by stow, we can fold it
-    if ($self->link_owned_by_package($target_subdir, $parent_in_pkg)) {
+    # If the resulting path is owned by stow, we can fold it, unless
+    # folding would expose ignored descendants of the package directory
+    # through the resulting symlink.
+    my ($pkg_path_from_cwd, $stow_path, $package) =
+        $self->find_stowed_path($target_subdir, $parent_in_pkg);
+    if (length $package) {
+        my $pkg_subpath = $pkg_path_from_cwd;
+        my $prefix = join_paths($stow_path, $package) . '/';
+        $pkg_subpath =~ s!\A\Q$prefix\E!!;
+        if ($pkg_subpath ne $pkg_path_from_cwd &&
+            $self->has_ignored_descendants(
+                $stow_path, $package, $pkg_subpath, $target_subdir))
+        {
+            debug(3, 3, "Not foldable because $target_subdir contains ignored descendants");
+            return '';
+        }
         debug(3, 3, "$target_subdir is foldable");
         return $parent_in_pkg;
     }
@@ -1514,6 +1549,49 @@ sub ignore {
     }
 
     debug(5, 1, "Not ignoring $target");
+    return 0;
+}
+
+=head2 has_ignored_descendants($stow_path, $package, $pkg_subpath, $target_subpath)
+
+Returns true iff the package directory at C<$pkg_subpath> contains any
+descendant which would be ignored if it were stowed to the corresponding
+path under C<$target_subpath>.  Such a directory must not be folded into
+a single symlink, because the ignored descendants would then be exposed
+through that symlink.
+
+=cut
+
+sub has_ignored_descendants {
+    my $self = shift;
+    my ($stow_path, $package, $pkg_subpath, $target_subpath) = @_;
+
+    my $pkg_dir = join_paths($stow_path, $package, $pkg_subpath);
+    opendir my $DIR, $pkg_dir
+        or error("cannot read directory: $pkg_dir ($!)");
+    my @listing = readdir $DIR;
+    closedir $DIR;
+
+    for my $node (sort @listing) {
+        next if $node eq '.' or $node eq '..';
+
+        my $target_node_path = join_paths($target_subpath, $node);
+        return 1 if $self->ignore($stow_path, $package, $target_node_path);
+
+        my $pkg_node_path = join_paths($pkg_dir, $node);
+        if (-d $pkg_node_path && ! -l $pkg_node_path) {
+            my $target_node = $node;
+            if ($self->{dotfiles}) {
+                $target_node = adjust_dotfile($node);
+            }
+            return 1 if $self->has_ignored_descendants(
+                $stow_path,
+                $package,
+                join_paths($pkg_subpath, $node),
+                join_paths($target_subpath, $target_node),
+            );
+        }
+    }
     return 0;
 }
 
