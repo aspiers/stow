@@ -558,10 +558,14 @@ sub stow_node {
             if ($existing_link_dest eq $link_dest) {
                 if (-d $pkg_path_from_cwd && ! -l $pkg_path_from_cwd &&
                     $self->has_ignored_descendants(
-                        $stow_path, $package, $pkg_subpath, $target_subpath))
+                        $stow_path, $package, $pkg_subpath, $target_subpath) &&
+                    ! $self->should_skip_target($target_subpath))
                 {
                     # Folding would expose ignored descendants through
                     # the directory symlink, so unfold it in place.
+                    # Protected directories keep their link instead:
+                    # stow_contents() would skip them, leaving an
+                    # empty directory behind.
                     debug(2, 0, "--- Unfolding $target_subpath which contains ignored descendants");
                     $self->do_unlink($target_subpath);
                     $self->do_mkdir($target_subpath);
@@ -582,7 +586,23 @@ sub stow_node {
             elsif ($self->override($target_subpath)) {
                 debug(2, 0, "--- Overriding installation of: $target_subpath");
                 $self->do_unlink($target_subpath);
-                $self->do_link($link_dest, $target_subpath);
+                if (-d $pkg_path_from_cwd && ! -l $pkg_path_from_cwd &&
+                    $self->has_ignored_descendants(
+                        $stow_path, $package, $pkg_subpath, $target_subpath))
+                {
+                    # Do not refold a directory containing ignored
+                    # descendants; unfold it instead.
+                    $self->do_mkdir($target_subpath);
+                    $self->stow_contents(
+                        $stow_path,
+                        $package,
+                        $pkg_subpath,
+                        $target_subpath,
+                    );
+                }
+                else {
+                    $self->do_link($link_dest, $target_subpath);
+                }
             }
             elsif ($self->is_a_dir(join_paths(parent($target_subpath), $existing_link_dest)) &&
                    $self->is_a_dir(join_paths(parent($target_subpath), $link_dest)))
@@ -621,7 +641,23 @@ sub stow_node {
             # The existing link is invalid, so replace it with a good link
             debug(2, 0, "--- replacing invalid link: $target_subpath");
             $self->do_unlink($target_subpath);
-            $self->do_link($link_dest, $target_subpath);
+            if (-d $pkg_path_from_cwd && ! -l $pkg_path_from_cwd &&
+                $self->has_ignored_descendants(
+                    $stow_path, $package, $pkg_subpath, $target_subpath))
+            {
+                # Do not fold a directory containing ignored
+                # descendants; unfold it instead.
+                $self->do_mkdir($target_subpath);
+                $self->stow_contents(
+                    $stow_path,
+                    $package,
+                    $pkg_subpath,
+                    $target_subpath,
+                );
+            }
+            else {
+                $self->do_link($link_dest, $target_subpath);
+            }
         }
     }
     elsif ($self->is_a_node($target_subpath)) {
@@ -675,8 +711,11 @@ sub stow_node {
             $self->has_ignored_descendants(
                 $stow_path, $package, $pkg_subpath, $target_subpath))) {
         $self->do_mkdir($target_subpath);
+        # Preserve the incoming $stow_path: when splitting a tree
+        # stowed from another stow directory, the package being
+        # recursed into lives there, not in $self->{stow_path}.
         $self->stow_contents(
-            $self->{stow_path},
+            $stow_path,
             $package,
             $pkg_subpath,
             $target_subpath,

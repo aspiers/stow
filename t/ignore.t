@@ -23,7 +23,7 @@ use strict;
 use warnings;
 
 use File::Temp qw(tempdir);
-use Test::More tests => 310;
+use Test::More tests => 339;
 
 use testutil;
 use Stow::Util qw(join_paths);
@@ -361,6 +361,74 @@ sub test_ignore_prevents_folding {
     make_link('ok-dir/keep', "../$stow_path/okpkg/ok-dir/keep");
     ok($s->foldable('ok-dir') ne '',
        'foldable when no ignored descendant');
+
+    # A protected folded directory must keep its link on restow, even
+    # when it contains an ignored descendant: unfolding it would leave
+    # an empty directory, as stow_contents() skips protected targets.
+    make_path("$stow_path/protectedpkg/protected-dir");
+    make_file("$stow_path/protectedpkg/protected-dir/keep");
+    make_file("$stow_path/protectedpkg/protected-dir/skip.ignore");
+    make_file("$stow_path/protectedpkg/protected-dir/.nonstow");
+    make_link('protected-dir', "$stow_path/protectedpkg/protected-dir");
+    $s = new_Stow(ignore => ['\\.ignore$']);
+    $s->plan_stow('protectedpkg');
+    $s->process_tasks();
+    is_link('protected-dir', "$stow_path/protectedpkg/protected-dir");
+    ok(-f 'protected-dir/keep', 'protected dir contents still visible');
+    is($s->get_conflict_count(), 0, 'no conflicts restowing protected dir');
+
+    # Overriding a folded link must not refold a directory containing
+    # an ignored descendant.
+    make_path("$stow_path/overridepkga/override-dir");
+    make_file("$stow_path/overridepkga/override-dir/keep-a");
+    make_path("$stow_path/overridepkgb/override-dir");
+    make_file("$stow_path/overridepkgb/override-dir/keep-b");
+    make_file("$stow_path/overridepkgb/override-dir/skip.ignore");
+    make_link('override-dir', "$stow_path/overridepkga/override-dir");
+    $s = new_Stow(ignore => ['\\.ignore$'], override => ['^override-dir$']);
+    $s->plan_stow('overridepkgb');
+    $s->process_tasks();
+    is_dir_not_symlink('override-dir');
+    is_link('override-dir/keep-b',
+            "../$stow_path/overridepkgb/override-dir/keep-b");
+    is_nonexistent_path('override-dir/skip.ignore');
+    is($s->get_conflict_count(), 0, 'no conflicts overriding folded dir');
+
+    # Replacing an invalid link must not fold a directory containing
+    # an ignored descendant either.
+    make_path("$stow_path/invalidpkg/invalid-dir");
+    make_file("$stow_path/invalidpkg/invalid-dir/keep");
+    make_file("$stow_path/invalidpkg/invalid-dir/skip.ignore");
+    make_invalid_link('invalid-dir', "$stow_path/gonepkg/invalid-dir");
+    $s = new_Stow(ignore => ['\\.ignore$']);
+    $s->plan_stow('invalidpkg');
+    $s->process_tasks();
+    is_dir_not_symlink('invalid-dir');
+    is_link('invalid-dir/keep', "../$stow_path/invalidpkg/invalid-dir/keep");
+    is_nonexistent_path('invalid-dir/skip.ignore');
+    is($s->get_conflict_count(), 0, 'no conflicts replacing invalid link');
+
+    # Splitting a folded tree from another stow directory must keep
+    # recursing into that directory, not the current one, when an
+    # ignored descendant prevents folding a subdirectory.
+    make_path('../foreign/foreignpkga/common/sub');
+    make_file('../foreign/foreignpkga/common/sub/keep-a');
+    make_file('../foreign/foreignpkga/common/sub/skip.ignore');
+    make_file('../foreign/.stow');
+    make_path("$stow_path/foreignpkgb/common");
+    make_file("$stow_path/foreignpkgb/common/other");
+    make_link('common', '../foreign/foreignpkga/common');
+    $s = new_Stow(ignore => ['\\.ignore$']);
+    $s->plan_stow('foreignpkgb');
+    $s->process_tasks();
+    is_dir_not_symlink('common');
+    is_dir_not_symlink('common/sub');
+    is_link('common/sub/keep-a',
+            '../../../foreign/foreignpkga/common/sub/keep-a');
+    is_nonexistent_path('common/sub/skip.ignore');
+    is_link('common/other', "../$stow_path/foreignpkgb/common/other");
+    is($s->get_conflict_count(), 0,
+       'no conflicts splitting foreign folded dir');
 }
 
 main();
