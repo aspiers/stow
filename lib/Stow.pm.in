@@ -887,7 +887,12 @@ sub unstow_node {
     if ($self->is_a_link($target_subpath)) {
         $self->unstow_link_node($package, $pkg_subpath, $target_subpath);
     }
-    elsif (-d $target_subpath) {
+    # -d sees only what is on the disk now.  Thus also make sure that
+    # the node is not scheduled for removal.  For example, the unstow
+    # of an earlier package can schedule the removal of a symlink to a
+    # directory at this path.  That symlink is still on the disk, and
+    # -d follows it, but nothing will be left here to unstow.
+    elsif (-d $target_subpath && $self->is_a_node($target_subpath)) {
         $self->unstow_contents($package, $pkg_subpath, $target_subpath);
 
         # This action may have made the parent directory foldable

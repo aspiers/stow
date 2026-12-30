@@ -23,7 +23,7 @@ use strict;
 use warnings;
 
 use POSIX qw(getcwd);
-use Test::More tests => 35;
+use Test::More tests => 39;
 use Test::Output;
 use English qw(-no_match_vars);
 
@@ -386,6 +386,60 @@ subtests("Unstowing when target contains real files shouldn't be an issue", sub 
     is($stow->get_conflict_count, 0, 'conflict count');
     ok(-f 'man12/man1/alien', 'alien untouched');
     ok(-f 'man12/man1/file12.1', 'file overlapping with pkg untouched');
+});
+
+subtests("unstow two packages when the first owns a folded directory which the second also contains", sub {
+    my ($stow) = @_;
+    plan tests => 5;
+
+    # pkg16a is stowed, with its directory folded into a single symlink.
+    make_path('../stow/pkg16a/lib16');
+    make_file('../stow/pkg16a/lib16/file16a');
+    make_link('lib16', '../stow/pkg16a/lib16');
+
+    # pkg16b contains the same directory, but was never stowed.
+    make_path('../stow/pkg16b/lib16');
+    make_file('../stow/pkg16b/lib16/file16b');
+
+    # The plan for the unstow of pkg16a schedules the lib16 symlink
+    # for removal.  The symlink is still on the disk when Stow makes
+    # the plan for pkg16b, so Stow must use the scheduled tasks and
+    # not only the disk.
+    $stow->plan_unstow('pkg16a', 'pkg16b');
+    $stow->process_tasks();
+    is($stow->get_conflict_count, 0, 'conflict count');
+    is_nonexistent_path('lib16');
+    ok(-f '../stow/pkg16a/lib16/file16a', 'pkg16a contents untouched');
+    ok(-f '../stow/pkg16b/lib16/file16b', 'pkg16b contents untouched');
+});
+
+subtests("unstow three packages when the second leaves an empty directory which the others also contain", sub {
+    my ($stow) = @_;
+    plan tests => 8;
+
+    # pkg17b is stowed into a real directory which contains nothing else.
+    make_path('../stow/pkg17b/lib17/b17');
+    make_file('../stow/pkg17b/lib17/b17/file17b');
+    make_path('lib17');
+    make_link('lib17/b17', '../../stow/pkg17b/lib17/b17');
+
+    # pkg17a and pkg17c contain the same directory, but were never stowed.
+    make_path('../stow/pkg17a/lib17/a17');
+    make_file('../stow/pkg17a/lib17/a17/file17a');
+    make_path('../stow/pkg17c/lib17/c17');
+    make_file('../stow/pkg17c/lib17/c17/file17c');
+
+    # The plan for the unstow of pkg17b leaves lib17 empty and
+    # schedules it for removal.  The directory is still on the disk
+    # when Stow makes the plan for pkg17c.
+    $stow->plan_unstow('pkg17a', 'pkg17b', 'pkg17c');
+    $stow->process_tasks();
+    is($stow->get_conflict_count, 0, 'conflict count');
+    is_nonexistent_path('lib17/b17');
+    is_nonexistent_path('lib17');
+    ok(-f '../stow/pkg17a/lib17/a17/file17a', 'pkg17a contents untouched');
+    ok(-f '../stow/pkg17b/lib17/b17/file17b', 'pkg17b contents untouched');
+    ok(-f '../stow/pkg17c/lib17/c17/file17c', 'pkg17c contents untouched');
 });
 
 subtests("unstow a simple tree minimally when cwd isn't target",
